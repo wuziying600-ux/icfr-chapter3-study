@@ -349,5 +349,5 @@ if(Math.hypot(dx,dy)>5)drag[4]=true
 if(drag[4])window.scrollTo(drag[2]+dx,drag[3]+dy)})
 window.addEventListener('pointerup',()=>setTimeout(()=>drag=null,0))
 board.addEventListener('click',e=>{if(drag?.[4]){e.preventDefault();e.stopPropagation()}},true)
-if(Date.now()>=Date.parse('2027-02-14T10:00:00+08:00'))document.body.innerHTML='<p>此复习页已到期。</p>';else {all.click();resizeMap(Math.min(90,Math.max(55,Math.floor(innerWidth/5.45))));scrollTo(0,0)}
+if(Date.now()>=Date.parse('2027-02-15T10:00:00+08:00'))document.body.innerHTML='<p>此复习页已到期。</p>';else {all.click();resizeMap(Math.min(90,Math.max(55,Math.floor(innerWidth/5.45))));scrollTo(0,0)}
 </script></html>
