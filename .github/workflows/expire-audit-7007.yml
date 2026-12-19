@@ -1,0 +1,57 @@
+name: Expire the MACC7007 practice page
+on:
+  schedule:
+    - cron: '23 14 19 1 *'
+    - cron: '23 14,18 19-21 2 *'
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/expire-audit-7007.yml'
+      - 'audit-7007/index.html'
+permissions:
+  contents: write
+  pages: write
+jobs:
+  expire:
+    if: github.repository == 'wuziying600-ux/icfr-chapter3-study' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check ownership and remove only the expired practice page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY"
+          target="$api/contents/audit-7007/index.html"
+          now=$(date -u +%s)
+          due=$(date -u -d '2027-02-19 14:20:00Z' +%s)
+          # The annual schedule has no authority to touch a future course.
+          if (( now >= due + 4*86400 )); then exit 0; fi
+          if ! gh api "$target?ref=main" > info.json 2> err; then
+            if grep -q 'HTTP 404' err; then
+              if (( now >= due )); then
+                status=$(curl -sS -o /dev/null -w '%{http_code}' "https://wuziying600-ux.github.io/icfr-chapter3-study/audit-7007/?check=$now")
+                if [[ "$status" == 200 ]]; then gh api -X POST "$api/pages/builds"; fi
+              fi
+              exit 0
+            fi
+            cat err >&2
+            exit 1
+          fi
+          jq -r .content info.json | base64 -d > page.html
+          grep -Fxq '<!-- MACC7007-practice-20261219 expires 2027-02-19T14:20:00Z -->' page.html
+          sha=$(jq -r .sha info.json)
+          if (( now < due )); then
+            echo 'Verified the practice page marker. The expiry date has not arrived.'
+            # Record the mid-term cleanup check once, keeping the schedule active across 62 days.
+            if (( now >= due - 32*86400 )) && ! grep -q 'MACC7007 expiry checked' page.html; then
+              echo '<!-- MACC7007 expiry checked -->' >> page.html
+              base64 -w0 page.html > page.b64
+              jq -n --arg sha "$sha" --rawfile content page.b64 '{message:"Verify MACC7007 page before February retirement",branch:"main",sha:$sha,content:$content}' | gh api -X PUT "$target" --input - --silent
+            fi
+            exit 0
+          fi
+          gh api -X DELETE "$target" -f sha="$sha" -f branch=main -f message="Remove expired MACC7007 practice page" --silent
+          gh api -X POST "$api/pages/builds"
